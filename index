@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Retro Player">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Retro Player</title>
+<style>
+  :root {
+    --bg: #d9d6de;
+    --ink: #2a2433;
+    --panel: #ece9f0;
+    --purple: #4b3b8f;
+    --purple-dark: #362a6b;
+    --line: #b9b3c4;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1d1a26; --ink: #ece9f3; --panel: #2a2536; --purple: #8f7de0; --purple-dark: #a898f0; --line: #453e57; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    display: flex; flex-direction: column;
+  }
+  header { padding: 18px 20px 6px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 1.5rem; margin: 0; letter-spacing: .02em; }
+  #swap { display: none; }
+  main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 12px 20px 28px; }
+
+  .picker { background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 20px; }
+  .picker h2 { margin: 0 0 12px; font-size: 1.05rem; }
+  .consoles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .consoles button {
+    border: 2px solid var(--line); background: transparent; color: var(--ink);
+    border-radius: 14px; padding: 16px 10px; font: inherit; cursor: pointer; text-align: left;
+  }
+  .consoles button b { display: block; font-size: 1.2rem; }
+  .consoles button span { font-size: .85rem; opacity: .75; }
+  .consoles button[aria-pressed="true"] { border-color: var(--purple); background: var(--purple); color: #fff; }
+  .consoles button[aria-pressed="true"] span { opacity: .9; }
+
+  .file { display: block; border: 2px dashed var(--purple); border-radius: 14px; padding: 26px 14px; text-align: center; cursor: pointer; }
+  .file:hover, .file:focus-within { background: color-mix(in srgb, var(--purple) 12%, transparent); }
+  .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .file strong { display: block; font-size: 1.05rem; }
+  .file small { opacity: .75; }
+  .bios { margin-top: 14px; font-size: .9rem; }
+  .bios summary { cursor: pointer; }
+  .bios label { display: block; margin-top: 8px; }
+  .note { font-size: .82rem; opacity: .75; margin: 16px 0 0; line-height: 1.45; }
+
+  button.solid { background: var(--purple); color: #fff; border: 0; border-radius: 10px; padding: 9px 16px; font: inherit; cursor: pointer; }
+  button:focus-visible, .file:focus-within { outline: 3px solid var(--purple-dark); outline-offset: 2px; }
+
+  #stage { display: none; width: 100%; aspect-ratio: 4 / 3; max-height: 72vh; background: #000; border-radius: 12px; overflow: hidden; }
+  body.playing #stage { display: block; }
+  body.playing .picker { display: none; }
+  body.playing #swap { display: inline-block; }
+  body.playing main { max-width: 980px; padding-top: 4px; }
+  .keys { display: none; margin-top: 14px; font-size: .88rem; line-height: 1.6; background: var(--panel); border-radius: 12px; padding: 12px 16px; }
+  body.playing .keys { display: block; }
+  @media (pointer: coarse) { .keys { display: none !important; } #stage { max-height: none; } }
+  @media (orientation: landscape) and (max-height: 520px) { header { display: none; } main { padding: 0; } #stage { max-height: 100vh; border-radius: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Retro Player</h1>
+  <button id="swap" class="solid" type="button">Trocar jogo</button>
+</header>
+
+<main>
+  <section class="picker" id="picker">
+    <h2>1. Escolha o console</h2>
+    <div class="consoles">
+      <button type="button" data-core="snes" aria-pressed="true"><b>Super Nintendo</b><span>.sfc .smc .zip</span></button>
+      <button type="button" data-core="psx" aria-pressed="false"><b>PlayStation 1</b><span>.chd .pbp .iso .bin .zip</span></button>
+    </div>
+
+    <h2>2. Abra o arquivo do jogo</h2>
+    <label class="file">
+      <input id="rom" type="file">
+      <strong>Toque para escolher o arquivo</strong>
+      <small>O arquivo fica no seu aparelho e não é enviado a lugar nenhum.</small>
+    </label>
+
+    <details class="bios" id="biosBox" hidden>
+      <summary>BIOS do PlayStation (opcional)</summary>
+      <label>Arquivo da BIOS (ex.: scph1001.bin)
+        <input id="bios" type="file">
+      </label>
+    </details>
+
+    <p class="note">Use apenas jogos que você possui ou jogos gratuitos feitos por fãs. Para PS1, prefira arquivos .chd, .pbp ou .iso; jogos com vários arquivos .bin/.cue funcionam melhor compactados em um único .zip.</p>
+  </section>
+
+  <div id="stage"><div id="game"></div></div>
+
+  <div class="keys">
+    <b>Teclado:</b> setas = direcional · X = A · Z = B · S = X · A = Y · Q / E = L / R · Enter = Start · Shift = Select.
+    Dá para ajustar as teclas e conectar um controle USB/Bluetooth pelo menu do emulador.
+  </div>
+</main>
+
+<script>
+(function () {
+  var core = 'snes';
+  var buttons = document.querySelectorAll('.consoles button');
+  var biosBox = document.getElementById('biosBox');
+
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      core = b.dataset.core;
+      buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      biosBox.hidden = core !== 'psx';
+    });
+  });
+
+  document.getElementById('swap').addEventListener('click', function () { location.reload(); });
+
+  document.getElementById('rom').addEventListener('change', function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+
+    document.body.classList.add('playing');
+
+    window.EJS_player = '#game';
+    window.EJS_core = core;
+    window.EJS_gameUrl = URL.createObjectURL(file);
+    window.EJS_gameName = file.name.replace(/\.[^.]+$/, '');
+    window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+    window.EJS_startOnLoaded = true;
+    window.EJS_color = '#4b3b8f';
+    window.EJS_language = 'pt-BR';
+
+    var bios = document.getElementById('bios').files[0];
+    if (core === 'psx' && bios) window.EJS_biosUrl = URL.createObjectURL(bios);
+
+    var s = document.createElement('script');
+    s.src = window.EJS_pathtodata + 'loader.js';
+    document.body.appendChild(s);
+  });
+})();
+</script>
+</body>
+</html>
